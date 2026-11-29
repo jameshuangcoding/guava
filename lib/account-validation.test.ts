@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   deleteConfirmationMatches,
   nameError,
+  newEmailError,
   newPasswordError,
 } from "./account-validation";
-import { NAME_MAX, PASSWORD_MAX } from "./auth-validation";
+import { EMAIL_MAX, NAME_MAX, PASSWORD_MAX } from "./auth-validation";
 
 describe("nameError", () => {
   it("accepts a normal name", () => {
@@ -53,5 +54,28 @@ describe("deleteConfirmationMatches", () => {
     ).toBe(false);
     expect(deleteConfirmationMatches("", "")).toBe(false);
     expect(deleteConfirmationMatches("  ", "buzz@example.com")).toBe(false);
+  });
+});
+
+describe("newEmailError", () => {
+  it("accepts a different valid email", () => {
+    expect(newEmailError("mango@example.com", "buzz@example.com")).toBe("");
+  });
+
+  it("rejects an invalid email", () => {
+    expect(newEmailError("mango", "buzz@example.com")).not.toBe("");
+  });
+
+  it("rejects the current email, ignoring case and spaces", () => {
+    expect(newEmailError(" Buzz@Example.com ", "buzz@example.com")).toBe(
+      "That’s already your email.",
+    );
+  });
+
+  it("caps the length", () => {
+    const long = `${"a".repeat(EMAIL_MAX)}@example.com`;
+    expect(newEmailError(long, "buzz@example.com")).toBe(
+      `Keep it to ${EMAIL_MAX} characters.`,
+    );
   });
 });

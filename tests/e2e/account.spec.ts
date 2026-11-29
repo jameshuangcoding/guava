@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { expect, test, type Page } from "@playwright/test";
+import { signJWT } from "better-auth/crypto";
 
 // Made up per run. "e2e" / "new" cover the letter and number rules.
 const LOGIN = `e2e-${randomUUID()}`;
@@ -90,4 +91,106 @@ test("delete the account", async ({ page }) => {
 
   await logIn(page, email, LOGIN);
   await expect(page.getByText(/No account found/)).toBeVisible();
+});
+
+// Without RESEND_API_KEY (tests/env.ts) no email goes out. Verification
+// links carry a JWT signed with BETTER_AUTH_SECRET rather than a stored
+// token, so the tests sign the same one Better Auth would have emailed.
+async function verifyLink(
+  payload: Record<string, string>,
+  callbackURL: string,
+  expiresIn = 3600,
+) {
+  const token = await signJWT(
+    payload,
+    process.env.BETTER_AUTH_SECRET!,
+    expiresIn,
+  );
+  return `/api/auth/verify-email?token=${token}&callbackURL=${encodeURIComponent(callbackURL)}`;
+}
+
+test("verify the email from the signup link", async ({ page }) => {
+  const email = uniqueEmail();
+  await signUpAndConnect(page, email);
+  await page.goto("/settings/account");
+  await expect(page.getByText("Not verified")).toBeVisible();
+  await page.getByRole("button", { name: "Resend verification email" }).click();
+  await expect(page.getByText(/Verification email sent/)).toBeVisible();
+
+  await page.goto(await verifyLink({ email }, "/verify-email"));
+  await expect(
+    page.getByRole("heading", { name: "Email verified" }),
+  ).toBeVisible();
+
+  await page.goto("/settings/account");
+  await expect(page.getByText("Verified", { exact: true })).toBeVisible();
+});
+
+test("an expired verification link explains itself", async ({ page }) => {
+  await page.goto(
+    await verifyLink({ email: uniqueEmail() }, "/verify-email", -60),
+  );
+  await expect(
+    page.getByRole("heading", { name: "This link doesn’t work" }),
+  ).toBeVisible();
+});
+
+test("change the email", async ({ page }) => {
+  const email = uniqueEmail();
+  const taken = uniqueEmail();
+  const newEmail = uniqueEmail();
+  await signUpAndConnect(page, taken);
+  await page.context().clearCookies();
+  await signUpAndConnect(page, email);
+  await page.goto("/settings/account");
+
+  await page.getByRole("button", { name: "Change email" }).click();
+  const send = page.getByRole("button", { name: "Send confirmation link" });
+
+  await page.getByLabel("New email").fill(newEmail);
+  await page.getByLabel("Password", { exact: true }).fill("wrong-123");
+  await send.click();
+  await expect(page.getByText("That password is incorrect.")).toBeVisible();
+
+  await page.getByLabel("New email").fill(taken);
+  await page.getByLabel("Password", { exact: true }).fill(LOGIN);
+  await send.click();
+  await expect(
+    page.getByText("Another account already uses that email."),
+  ).toBeVisible();
+
+  await page.getByLabel("New email").fill(newEmail);
+  await send.click();
+  await expect(page.getByText(`Check ${newEmail}`)).toBeVisible();
+  // Nothing changes until the link is opened.
+  await page.reload();
+  await expect(
+    page.getByRole("main").getByText(email, { exact: true }),
+  ).toBeVisible();
+
+  await page.goto(
+    await verifyLink(
+      {
+        email,
+        updateTo: newEmail,
+        requestType: "change-email-verification",
+      },
+      "/verify-email?change=1",
+    ),
+  );
+  await expect(
+    page.getByRole("heading", { name: "Email updated" }),
+  ).toBeVisible();
+
+  await page.goto("/settings/account");
+  await expect(
+    page.getByRole("main").getByText(newEmail, { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Verified", { exact: true })).toBeVisible();
+
+  await page.context().clearCookies();
+  await logIn(page, email, LOGIN);
+  await expect(page.getByText(/No account found/)).toBeVisible();
+  await logIn(page, newEmail, LOGIN);
+  await expect(page).toHaveURL(/\/$/);
 });

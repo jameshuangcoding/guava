@@ -1,13 +1,32 @@
 // Shared by the Account settings forms (live validation) and
 // lib/account-actions.ts.
 
-import { NAME_MAX, normalizeEmail, passwordOk } from "@/lib/auth-validation";
+import {
+  EMAIL_MAX,
+  emailError,
+  NAME_MAX,
+  normalizeEmail,
+  passwordOk,
+} from "@/lib/auth-validation";
 
 /** The field error for a display name, or "" when it's fine. */
 export function nameError(name: string): string {
   const v = name.trim();
   if (!v) return "Enter your name.";
   if (v.length > NAME_MAX) return `Keep it to ${NAME_MAX} characters.`;
+  return "";
+}
+
+/** The field error for a new email address, or "" when it's fine. */
+export function newEmailError(newEmail: string, currentEmail: string): string {
+  const err = emailError(newEmail);
+  if (err) return err;
+  if (newEmail.trim().length > EMAIL_MAX) {
+    return `Keep it to ${EMAIL_MAX} characters.`;
+  }
+  if (normalizeEmail(newEmail) === normalizeEmail(currentEmail)) {
+    return "That’s already your email.";
+  }
   return "";
 }
 

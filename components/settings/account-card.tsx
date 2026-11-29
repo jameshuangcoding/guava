@@ -11,16 +11,20 @@ import { Card } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  changeEmail,
   changePassword,
   deleteAccount,
+  resendVerificationEmail,
   updateName,
 } from "@/lib/account-actions";
 import {
   deleteConfirmationMatches,
   nameError,
+  newEmailError,
   newPasswordError,
 } from "@/lib/account-validation";
-import { NAME_MAX } from "@/lib/auth-validation";
+import { EMAIL_MAX, NAME_MAX } from "@/lib/auth-validation";
+import { cn } from "@/lib/utils";
 
 const ROW = "flex flex-col gap-4 px-5 py-4";
 const GENERIC_ERROR = "Something went wrong. Try again in a moment.";
@@ -113,6 +117,210 @@ function NameForm({ initialName }: { initialName: string }) {
       {formError && <FormError>{formError}</FormError>}
       {done && <Success>Name saved.</Success>}
     </form>
+  );
+}
+
+function VerifiedBadge({ verified }: { verified: boolean }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-5 items-center rounded-full border px-2 text-[11px] font-medium",
+        verified
+          ? "border-primary/30 text-primary-text"
+          : "border-warning/40 text-warning",
+      )}
+    >
+      {verified ? "Verified" : "Not verified"}
+    </span>
+  );
+}
+
+function ResendVerification() {
+  const [state, setState] = useState<"idle" | "sent" | "error">("idle");
+  const [isPending, startTransition] = useTransition();
+
+  function onClick() {
+    setState("idle");
+    startTransition(async () => {
+      try {
+        const result = await resendVerificationEmail();
+        setState(result.ok ? "sent" : "error");
+      } catch {
+        setState("error");
+      }
+    });
+  }
+
+  if (state === "sent") {
+    return <Success>Verification email sent. Check your inbox.</Success>;
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={onClick}
+        disabled={isPending}
+      >
+        {isPending && <Loader2 className="animate-spin" />}
+        Resend verification email
+      </Button>
+      {state === "error" && (
+        <span role="alert" className="text-[13px] text-danger">
+          {GENERIC_ERROR}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function EmailForm({
+  email,
+  emailVerified,
+}: {
+  email: string;
+  emailVerified: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [newEmail, setNewEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [tried, setTried] = useState(false);
+  const [emailErr, setEmailErr] = useState("");
+  const [passwordErr, setPasswordErr] = useState("");
+  const [formError, setFormError] = useState("");
+  const [sentTo, setSentTo] = useState("");
+  const [isPending, startTransition] = useTransition();
+
+  const liveEmailErr = newEmailError(newEmail, email);
+  const showEmailErr = emailErr || (tried ? liveEmailErr : "");
+  const showPasswordErr =
+    passwordErr || (tried && !password ? "Enter your password." : "");
+
+  function reset() {
+    setNewEmail("");
+    setPassword("");
+    setTried(false);
+    setEmailErr("");
+    setPasswordErr("");
+    setFormError("");
+  }
+
+  function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setTried(true);
+    setEmailErr("");
+    setPasswordErr("");
+    setFormError("");
+    if (liveEmailErr || !password) return;
+    startTransition(async () => {
+      try {
+        const result = await changeEmail({ newEmail, password });
+        if (result.ok) {
+          setSentTo(newEmail.trim());
+          setOpen(false);
+          reset();
+        } else if (result.emailError || result.passwordError) {
+          setEmailErr(result.emailError ?? "");
+          setPasswordErr(result.passwordError ?? "");
+        } else {
+          setFormError(result.formError ?? GENERIC_ERROR);
+        }
+      } catch {
+        setFormError(GENERIC_ERROR);
+      }
+    });
+  }
+
+  return (
+    <div className={ROW}>
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <RowHeading title="Email" />
+          <div className="mt-0.5 flex flex-wrap items-center gap-2">
+            <span className="truncate text-[13px] text-ink-2">{email}</span>
+            <VerifiedBadge verified={emailVerified} />
+          </div>
+        </div>
+        {!open && (
+          <Button
+            variant="outline"
+            onClick={() => {
+              setOpen(true);
+              setSentTo("");
+            }}
+          >
+            Change email
+          </Button>
+        )}
+      </div>
+      {!emailVerified && !open && <ResendVerification />}
+      {sentTo && (
+        <Success>
+          Check {sentTo} for a link to confirm it. Your email stays {email}{" "}
+          until you open it.
+        </Success>
+      )}
+      {open && (
+        <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
+          <Field
+            label="New email"
+            htmlFor="account-new-email"
+            hint="We’ll send a link there. Your email changes once you open it."
+            error={showEmailErr || undefined}
+          >
+            <Input
+              id="account-new-email"
+              type="email"
+              value={newEmail}
+              onChange={(e) => {
+                setNewEmail(e.target.value);
+                setEmailErr("");
+              }}
+              autoComplete="email"
+              maxLength={EMAIL_MAX}
+              spellCheck={false}
+              aria-invalid={!!showEmailErr || undefined}
+              className="h-10 px-3 shadow-card"
+            />
+          </Field>
+          <Field
+            label="Password"
+            htmlFor="account-email-password"
+            error={showPasswordErr || undefined}
+          >
+            <PasswordInput
+              id="account-email-password"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setPasswordErr("");
+              }}
+              autoComplete="current-password"
+              aria-invalid={!!showPasswordErr || undefined}
+            />
+          </Field>
+          {formError && <FormError>{formError}</FormError>}
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" size="lg" disabled={isPending}>
+              {isPending && <Loader2 className="animate-spin" />}
+              Send confirmation link
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="lg"
+              disabled={isPending}
+              onClick={() => {
+                setOpen(false);
+                reset();
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+    </div>
   );
 }
 
@@ -324,16 +532,19 @@ function DeleteAccount({ email }: { email: string }) {
 }
 
 /** Display name, email, password and deleting the account. */
-export function AccountCard({ name, email }: { name: string; email: string }) {
+export function AccountCard({
+  name,
+  email,
+  emailVerified,
+}: {
+  name: string;
+  email: string;
+  emailVerified: boolean;
+}) {
   return (
     <Card className="divide-y divide-muted">
       <NameForm initialName={name} />
-      <div className="flex flex-wrap items-center gap-3 px-5 py-4">
-        <div className="min-w-0 flex-1">
-          <RowHeading title="Email" />
-        </div>
-        <span className="truncate text-[13px] text-ink-2">{email}</span>
-      </div>
+      <EmailForm email={email} emailVerified={emailVerified} />
       <PasswordForm />
       <DeleteAccount email={email} />
     </Card>

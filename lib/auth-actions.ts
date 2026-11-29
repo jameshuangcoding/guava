@@ -104,7 +104,13 @@ export async function signUp(input: {
 
   try {
     await getAuth().api.signUpEmail({
-      body: { name: name.trim(), email: normalizeEmail(email), password },
+      body: {
+        name: name.trim(),
+        email: normalizeEmail(email),
+        password,
+        // Where the verification link lands.
+        callbackURL: "/verify-email",
+      },
       headers: await headers(),
     });
   } catch (error) {
