@@ -10,7 +10,9 @@ import { filterAmountToCents } from "./money-input";
 import type {
   Account,
   Cat,
+  DateFilter,
   DateKey,
+  DatePreset,
   DayTotal,
   Filters,
   Month,
@@ -178,7 +180,7 @@ export const CLEARED_FILTERS: Filters = {
 };
 export const DEFAULT_SORT: Sort = { key: "date", dir: -1 };
 
-export const DATE_FILTER_OPTIONS: [Filters["date"], string][] = [
+export const DATE_FILTER_OPTIONS: [DatePreset, string][] = [
   ["7d", "Last 7 days"],
   ["30d", "Last 30 days"],
   ["month", "This month"],
@@ -193,11 +195,13 @@ export const STATUS_FILTER_OPTIONS: [Filters["status"], string][] = [
   ["deleted", "Recently deleted"],
 ];
 
-export function matchesDate(
-  t: Txn,
-  f: Filters["date"],
-  today: DateKey,
-): boolean {
+/** The day a date filter is set to, or null for a preset range. */
+export function filterDay(f: DateFilter): DateKey | null {
+  return typeof f === "object" ? f.day : null;
+}
+
+export function matchesDate(t: Txn, f: DateFilter, today: DateKey): boolean {
+  if (typeof f === "object") return t.date === f.day;
   if (f === "all") return true;
   if (f === "month") return isInMonth(t.date, monthOf(today));
   const days = { "7d": 7, "30d": 30, "90d": 90 }[f];
