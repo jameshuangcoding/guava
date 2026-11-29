@@ -25,6 +25,15 @@ export function dateParam(f: DateFilter): string | null {
   return f === DEFAULT_FILTERS.date ? null : f;
 }
 
+/**
+ * Whether a `date` param is already in its canonical form: missing, a valid
+ * day, or a preset other than the default. Anything else (an invalid value,
+ * or the default spelled out) should be rewritten with `dateParam`.
+ */
+export function isCanonicalDateParam(value: string | null): boolean {
+  return value === dateParam(parseDateParam(value));
+}
+
 /** True when both filters are the same preset or the same day. */
 export function sameDateFilter(a: DateFilter, b: DateFilter): boolean {
   return dateParam(a) === dateParam(b);

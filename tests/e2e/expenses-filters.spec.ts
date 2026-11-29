@@ -98,6 +98,8 @@ test("invalid date params fall back to the default", async ({ page }) => {
   await expect(
     page.getByText("Date: Last 30 days", { exact: true }),
   ).toBeVisible();
+  // The bad value is dropped from the address bar.
+  await expect(page).toHaveURL(/\/expenses$/);
   await page.goto("/expenses?date=7d");
   await expect(
     page.getByText("Date: Last 7 days", { exact: true }),

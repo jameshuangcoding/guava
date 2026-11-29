@@ -1,10 +1,11 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   DATE_PARAM,
+  isCanonicalDateParam,
   parseDateParam,
   sameDateFilter,
   withDateParam,
@@ -64,6 +65,13 @@ export function useExpensesView() {
     setSeenUrlDate(urlDate);
     setFiltersState((f) => ({ ...f, date: parseDateParam(urlDate) }));
   }
+  // Tidy the address bar when the param is invalid (or the default spelled
+  // out): the page shows the default, so the URL shouldn't say otherwise.
+  useEffect(() => {
+    if (!isCanonicalDateParam(urlDate)) {
+      replaceDateParam(parseDateParam(urlDate));
+    }
+  }, [urlDate]);
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
   const [selection, setSelection] = useState<string[]>([]);
   // The last checkbox clicked, where a shift-click range starts.

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   dateParam,
   expensesDayHref,
+  isCanonicalDateParam,
   parseDateParam,
   sameDateFilter,
   withDateParam,
@@ -31,6 +32,18 @@ describe("parseDateParam", () => {
       "ALL",
     ])
       expect(parseDateParam(v)).toBe(DEFAULT_FILTERS.date);
+  });
+});
+
+describe("isCanonicalDateParam", () => {
+  it("accepts no param, days and non-default presets", () => {
+    for (const v of [null, "2026-11-03", "7d", "all"])
+      expect(isCanonicalDateParam(v)).toBe(true);
+  });
+
+  it("rejects invalid values and the spelled-out default", () => {
+    for (const v of ["", "yesterday", "2026-02-30", "ALL", "30d"])
+      expect(isCanonicalDateParam(v)).toBe(false);
   });
 });
 
