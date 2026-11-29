@@ -26,33 +26,8 @@ import {
 import { EMAIL_MAX, NAME_MAX } from "@/lib/auth-validation";
 import { cn } from "@/lib/utils";
 
-const ROW = "flex flex-col gap-4 px-5 py-4";
-const GENERIC_ERROR = "Something went wrong. Try again in a moment.";
-
-function RowHeading({
-  title,
-  description,
-}: {
-  title: React.ReactNode;
-  description?: React.ReactNode;
-}) {
-  return (
-    <div>
-      <div className="font-medium">{title}</div>
-      {description && (
-        <div className="mt-0.5 text-[13px] text-ink-3">{description}</div>
-      )}
-    </div>
-  );
-}
-
-function Success({ children }: { children: React.ReactNode }) {
-  return (
-    <p role="status" className="text-[13px] text-primary-text">
-      {children}
-    </p>
-  );
-}
+import { GENERIC_ERROR, ROW, RowHeading, Success } from "./account-row";
+import { TwoFactorRow } from "./two-factor-row";
 
 function NameForm({ initialName }: { initialName: string }) {
   const [name, setName] = useState(initialName);
@@ -531,21 +506,24 @@ function DeleteAccount({ email }: { email: string }) {
   );
 }
 
-/** Display name, email, password and deleting the account. */
+/** Display name, email, password, two-factor and deleting the account. */
 export function AccountCard({
   name,
   email,
   emailVerified,
+  twoFactorEnabled,
 }: {
   name: string;
   email: string;
   emailVerified: boolean;
+  twoFactorEnabled: boolean;
 }) {
   return (
     <Card className="divide-y divide-muted">
       <NameForm initialName={name} />
       <EmailForm email={email} emailVerified={emailVerified} />
       <PasswordForm />
+      <TwoFactorRow enabled={twoFactorEnabled} />
       <DeleteAccount email={email} />
     </Card>
   );

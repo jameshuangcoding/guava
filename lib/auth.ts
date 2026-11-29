@@ -3,6 +3,7 @@ import "server-only";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
+import { twoFactor } from "better-auth/plugins";
 import { after } from "next/server";
 
 import {
@@ -74,8 +75,16 @@ function createAuth() {
       changeEmail: { enabled: true },
       deleteUser: { enabled: true },
     },
-    // Lets auth.api calls in Server Actions set cookies. Must stay last.
-    plugins: [nextCookies()],
+    plugins: [
+      // Authenticator app codes (TOTP) plus one-time backup codes, set up in
+      // Settings > Account (lib/two-factor-actions.ts). No email or SMS
+      // codes. Signing in with a password then sets a short-lived two-factor
+      // cookie instead of a session, and /two-factor asks for the code.
+      // "Trust this device" skips the code for 30 days (the default).
+      twoFactor({ issuer: "guava" }),
+      // Lets auth.api calls in Server Actions set cookies. Must stay last.
+      nextCookies(),
+    ],
   });
 }
 

@@ -4,6 +4,8 @@ import { NextResponse, type NextRequest } from "next/server";
 // Pages for signed-out visitors. Everything else needs a session.
 const GUEST_ROUTES = [
   "/login",
+  // The second login step for 2FA users, before they have a session.
+  "/two-factor",
   "/signup",
   "/forgot-password",
   "/reset-password",

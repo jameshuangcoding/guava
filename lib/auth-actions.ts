@@ -14,10 +14,20 @@ import {
   passwordOk,
 } from "@/lib/auth-validation";
 import { prisma } from "@/lib/prisma";
+import {
+  backupCodeError,
+  normalizeBackupCode,
+  normalizeTotpCode,
+  totpCodeError,
+} from "@/lib/two-factor-validation";
 
 type AuthFormResult = {
   /** Shown in the red box above the submit button. */
   formError?: string;
+  /** Two-factor step only: shown under the code field. */
+  codeError?: string;
+  /** Two-factor step only: the login expired, so start again at /login. */
+  expired?: boolean;
   /** Signup only: the email belongs to an existing account. */
   emailTaken?: boolean;
 };
@@ -60,11 +70,15 @@ export async function logIn(input: {
   }
   if (emailError(email) || !password) return { formError: GENERIC_ERROR };
 
+  let needsCode = false;
   try {
-    await getAuth().api.signInEmail({
+    const result = await getAuth().api.signInEmail({
       body: { email: normalizeEmail(email), password, rememberMe },
       headers: await headers(),
     });
+    // 2FA is on and this browser isn't trusted: no session yet, only a
+    // short-lived two-factor cookie that /two-factor exchanges for one.
+    needsCode = "twoFactorRedirect" in result && !!result.twoFactorRedirect;
   } catch (error) {
     if (errorCode(error) === "INVALID_EMAIL_OR_PASSWORD") {
       // Better Auth answers the same for both cases; tell them apart here.
@@ -75,6 +89,68 @@ export async function logIn(input: {
       };
     }
     console.error("logIn failed", error);
+    return { formError: GENERIC_ERROR };
+  }
+  redirect(needsCode ? "/two-factor" : "/");
+}
+
+/**
+ * The second login step for 2FA users: a code from their authenticator app,
+ * or one of their backup codes (each works once). Better Auth reads the
+ * two-factor cookie `logIn` set (valid 10 minutes, 5 tries), and locks the
+ * account's codes for 15 minutes after 10 wrong ones in a row.
+ */
+export async function verifyTwoFactorLogin(input: {
+  code: string;
+  /** "backup": `code` is a backup code. */
+  method: "totp" | "backup";
+  /** Skip the code on this browser for 30 days. */
+  trustDevice: boolean;
+}): Promise<AuthFormResult> {
+  const { code, method, trustDevice } = input;
+  if (
+    typeof code !== "string" ||
+    (method !== "totp" && method !== "backup") ||
+    typeof trustDevice !== "boolean"
+  ) {
+    return { formError: GENERIC_ERROR };
+  }
+  const backup = method === "backup";
+  const value = backup ? normalizeBackupCode(code) : normalizeTotpCode(code);
+  const codeErr = backup ? backupCodeError(value) : totpCodeError(value);
+  if (codeErr) return { codeError: codeErr };
+
+  try {
+    const body = { code: value, trustDevice };
+    const requestHeaders = await headers();
+    if (backup) {
+      await getAuth().api.verifyBackupCode({ body, headers: requestHeaders });
+    } else {
+      await getAuth().api.verifyTOTP({ body, headers: requestHeaders });
+    }
+  } catch (error) {
+    switch (errorCode(error)) {
+      case "INVALID_CODE":
+        return {
+          codeError: "That code didn’t work. Check the app and try again.",
+        };
+      case "INVALID_BACKUP_CODE":
+        return {
+          codeError: "That backup code didn’t work or was already used.",
+        };
+      case "INVALID_TWO_FACTOR_COOKIE":
+      case "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE":
+        return {
+          expired: true,
+          formError:
+            "This login timed out or had too many tries. Log in again.",
+        };
+      case "ACCOUNT_TEMPORARILY_LOCKED":
+        return {
+          formError: "Too many wrong codes. Wait 15 minutes, then try again.",
+        };
+    }
+    console.error("verifyTwoFactorLogin failed", error);
     return { formError: GENERIC_ERROR };
   }
   redirect("/");
