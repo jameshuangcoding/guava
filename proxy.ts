@@ -7,6 +7,8 @@ const GUEST_ROUTES = [
   "/signup",
   "/forgot-password",
   "/reset-password",
+  // Where emailed verification links land; opened from any browser.
+  "/verify-email",
 ];
 
 /**

@@ -25,7 +25,11 @@ export function readTestEnv(): Record<string, string> {
   const password = dbPassword();
   const url = (host: string, db: string) =>
     `postgresql://postgres:${password}@${host}/${db}`;
-  const key = () => randomBytes(32).toString("base64");
+  // Made once per run. Playwright loads its config again in each worker
+  // process, which inherits the main process's environment, so the workers
+  // see the same keys as the app (tests sign tokens with the auth secret).
+  const key = (name: string) =>
+    (process.env[`GUAVA_TEST_${name}`] ??= randomBytes(32).toString("base64"));
   return {
     DATABASE_URL: url(DB_HOST, "guava"),
     DIRECT_URL: url(DB_HOST, "guava"),
@@ -34,8 +38,8 @@ export function readTestEnv(): Record<string, string> {
     WORKSPACE_URL_E2E: `${url(FAKE_NEON_HOST, "workspace_e2e")}?sslmode=require`,
     BETTER_AUTH_URL: `http://localhost:${APP_PORT}`,
     // Fresh each run: nothing outlives the test databases.
-    BETTER_AUTH_SECRET: key(),
-    ENCRYPTION_KEY: key(),
+    BETTER_AUTH_SECRET: key("AUTH_SECRET"),
+    ENCRYPTION_KEY: key("ENCRYPTION_KEY"),
     // Empty, not unset, so a key in .env can't win: tests never send real
     // email. lib/email.ts prints it to the console instead.
     RESEND_API_KEY: "",

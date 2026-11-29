@@ -8,10 +8,11 @@ import { redirect } from "next/navigation";
 import {
   deleteConfirmationMatches,
   nameError,
+  newEmailError,
   newPasswordError,
 } from "@/lib/account-validation";
 import { getAuth } from "@/lib/auth";
-import { PASSWORD_MAX } from "@/lib/auth-validation";
+import { normalizeEmail, PASSWORD_MAX } from "@/lib/auth-validation";
 import { decrypt } from "@/lib/crypto";
 import { getCurrentUser } from "@/lib/current-user";
 import { prisma } from "@/lib/prisma";
@@ -23,6 +24,8 @@ export type AccountFormResult =
       ok: false;
       /** Shown under the current-password field. */
       passwordError?: string;
+      /** Shown under the new-email field. */
+      emailError?: string;
       /** Shown above the submit button. */
       formError?: string;
     };
@@ -87,6 +90,85 @@ export async function changePassword(input: {
       return { ok: false, passwordError: WRONG_PASSWORD };
     }
     console.error("changePassword failed", code ?? error);
+    return { ok: false, formError: GENERIC_ERROR };
+  }
+  return { ok: true };
+}
+
+/**
+ * Sends a link to `newEmail`; the email changes once it's opened (see
+ * lib/auth.ts). Asks for the password first, so a session left open on a
+ * shared computer can't move the account to someone else's address.
+ */
+export async function changeEmail(input: {
+  newEmail: string;
+  password: string;
+}): Promise<AccountFormResult> {
+  const newEmail = str(input?.newEmail);
+  const password = str(input?.password);
+  const user = await getCurrentUser();
+  if (!user) return { ok: false, formError: SIGNED_OUT };
+  const emailErr = newEmailError(newEmail, user.email);
+  if (emailErr) return { ok: false, emailError: emailErr };
+  if (!password || password.length > PASSWORD_MAX) {
+    return { ok: false, passwordError: WRONG_PASSWORD };
+  }
+
+  const requestHeaders = await headers();
+  try {
+    await getAuth().api.verifyPassword({
+      body: { password },
+      headers: requestHeaders,
+    });
+  } catch (error) {
+    const code = errorCode(error);
+    if (code === "INVALID_PASSWORD") {
+      return { ok: false, passwordError: WRONG_PASSWORD };
+    }
+    console.error("changeEmail failed", code ?? error);
+    return { ok: false, formError: GENERIC_ERROR };
+  }
+
+  // Better Auth would quietly send nothing for a taken address. Say so
+  // instead, as signup does (see isEmailRegistered in lib/auth-actions.ts).
+  const taken = await prisma.user.findUnique({
+    where: { email: normalizeEmail(newEmail) },
+    select: { id: true },
+  });
+  if (taken) {
+    return {
+      ok: false,
+      emailError: "Another account already uses that email.",
+    };
+  }
+
+  try {
+    await getAuth().api.changeEmail({
+      body: {
+        newEmail: normalizeEmail(newEmail),
+        callbackURL: "/verify-email?change=1",
+      },
+      headers: requestHeaders,
+    });
+  } catch (error) {
+    console.error("changeEmail failed", errorCode(error) ?? error);
+    return { ok: false, formError: GENERIC_ERROR };
+  }
+  return { ok: true };
+}
+
+/** Sends the signed-in user a new verification link. */
+export async function resendVerificationEmail(): Promise<AccountFormResult> {
+  const user = await getCurrentUser();
+  if (!user) return { ok: false, formError: SIGNED_OUT };
+  if (user.emailVerified) return { ok: true };
+  try {
+    await getAuth().api.sendVerificationEmail({
+      body: { email: user.email, callbackURL: "/verify-email" },
+      headers: await headers(),
+    });
+  } catch (error) {
+    console.error("resendVerificationEmail failed", errorCode(error) ?? error);
     return { ok: false, formError: GENERIC_ERROR };
   }
   return { ok: true };

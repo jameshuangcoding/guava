@@ -5,7 +5,14 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { after } from "next/server";
 
-import { RESET_LINK_TTL_SECONDS, resetPasswordEmail } from "@/lib/auth-emails";
+import {
+  changeEmailEmail,
+  isChangeEmailToken,
+  RESET_LINK_TTL_SECONDS,
+  resetPasswordEmail,
+  VERIFY_LINK_TTL_SECONDS,
+  verifyEmailEmail,
+} from "@/lib/auth-emails";
 import { PASSWORD_MAX, PASSWORD_MIN } from "@/lib/auth-validation";
 import { sendEmail } from "@/lib/email";
 import { prisma } from "@/lib/prisma";
@@ -37,10 +44,36 @@ function createAuth() {
       // A reset signs out every device, in case someone else was signed in.
       revokeSessionsOnPasswordReset: true,
     },
+    // Verification is a nudge, not a gate: unverified users can still sign
+    // in (requireEmailVerification is off), and Settings > Account shows the
+    // status with a "Resend" button. The same callback sends change-email
+    // links (user.changeEmail below), where `user.email` is the new address.
+    emailVerification: {
+      sendOnSignUp: true,
+      expiresIn: VERIFY_LINK_TTL_SECONDS,
+      sendVerificationEmail: async ({ user, url, token }) => {
+        const email = isChangeEmailToken(token)
+          ? changeEmailEmail({ name: user.name, newEmail: user.email, url })
+          : verifyEmailEmail({ name: user.name, email: user.email, url });
+        // After the response, like sendResetPassword: a send never slows
+        // down or fails signup.
+        after(() =>
+          sendEmail(email).catch((error) =>
+            console.error("sendVerificationEmail failed", error),
+          ),
+        );
+      },
+    },
     // Settings > Account. Deleting a user cascades to their sessions, login
     // methods and workspace row (prisma/schema.prisma); their own Neon
     // database is left alone.
-    user: { deleteUser: { enabled: true } },
+    // Changing the email sends a link to the new address
+    // (emailVerification above); the email changes, and counts as verified,
+    // once it's opened. lib/account-actions.ts checks the password first.
+    user: {
+      changeEmail: { enabled: true },
+      deleteUser: { enabled: true },
+    },
     // Lets auth.api calls in Server Actions set cookies. Must stay last.
     plugins: [nextCookies()],
   });
