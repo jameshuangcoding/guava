@@ -1,12 +1,15 @@
 "use client";
 
+import Link from "next/link";
+
 import {
   daysInMonth,
   firstWeekday,
+  formatLongDate,
   keyOf,
   WEEKDAYS_SHORT,
 } from "@/lib/guava/dates";
-import { calendarAmount } from "@/lib/guava/format";
+import { calendarAmount, money } from "@/lib/guava/format";
 import { HEAT_CLASSES, heatLevel } from "@/lib/guava/heat";
 import { useDailyTotals, useToday } from "@/lib/guava/store";
 import type { DateKey, Month } from "@/lib/guava/types";
@@ -42,6 +45,7 @@ export function MonthCalendarGrid({
   hoveredKey,
   onHoverChange,
   onPick,
+  dayHref,
   className,
 }: {
   month: Month;
@@ -50,6 +54,8 @@ export function MonthCalendarGrid({
   onHoverChange?: (key: DateKey | null) => void;
   /** Makes past days clickable. */
   onPick?: (key: DateKey) => void;
+  /** Makes past days links instead (takes precedence over `onPick`). */
+  dayHref?: (key: DateKey) => string;
   className?: string;
 }) {
   const { daily, thresholds } = useDailyTotals();
@@ -77,23 +83,27 @@ export function MonthCalendarGrid({
         const future = key > today;
         const sum = daily.get(key)?.sum ?? 0;
         const isToday = key === today;
-        const Tag = onPick && !future ? "button" : "div";
-        return (
-          <Tag
-            key={key}
-            type={Tag === "button" ? "button" : undefined}
-            onClick={onPick && !future ? () => onPick(key) : undefined}
-            onMouseEnter={future ? undefined : () => onHoverChange?.(key)}
-            className={cn(
-              "flex flex-col justify-between text-left outline-offset-1",
-              v.cell,
-              future ? v.future : HEAT_CLASSES[heatLevel(sum, thresholds)],
-              Tag === "button" && "cursor-pointer",
-              hoveredKey === key
-                ? "outline-2 outline-primary"
-                : v.markToday && isToday && "outline-1 outline-primary",
-            )}
-          >
+        const interactive = !future && (dayHref || onPick);
+        const className = cn(
+          "flex flex-col justify-between text-left outline-offset-1",
+          v.cell,
+          future ? v.future : HEAT_CLASSES[heatLevel(sum, thresholds)],
+          interactive &&
+            "cursor-pointer focus-visible:outline-2 focus-visible:outline-primary",
+          hoveredKey === key
+            ? "outline-2 outline-primary"
+            : v.markToday && isToday && "outline-1 outline-primary",
+        );
+        // Keyboard focus shows the same details as hovering.
+        const handlers = future
+          ? {}
+          : {
+              onMouseEnter: () => onHoverChange?.(key),
+              onFocus: interactive ? () => onHoverChange?.(key) : undefined,
+              onBlur: interactive ? () => onHoverChange?.(null) : undefined,
+            };
+        const content = (
+          <>
             <span
               className={cn(
                 "text-[11px] leading-none",
@@ -110,7 +120,37 @@ export function MonthCalendarGrid({
             >
               {future ? "" : sum ? calendarAmount(sum) : v.zero}
             </span>
-          </Tag>
+          </>
+        );
+        if (!interactive)
+          return (
+            <div key={key} {...handlers} className={className}>
+              {content}
+            </div>
+          );
+        // The cell's text is a bare number and a compact amount.
+        const label = `${formatLongDate(key)}, ${sum ? money(sum) : "no spending"}`;
+        return dayHref ? (
+          <Link
+            key={key}
+            href={dayHref(key)}
+            aria-label={label}
+            {...handlers}
+            className={className}
+          >
+            {content}
+          </Link>
+        ) : (
+          <button
+            key={key}
+            type="button"
+            aria-label={label}
+            onClick={() => onPick?.(key)}
+            {...handlers}
+            className={className}
+          >
+            {content}
+          </button>
         );
       })}
     </div>

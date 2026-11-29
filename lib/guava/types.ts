@@ -59,7 +59,9 @@ export type WidgetId = "cat" | "year" | "line" | "cal" | "share";
 export type WidgetSize = "half" | "full";
 export type Widget = { id: WidgetId; size: WidgetSize };
 
-export type DateFilter = "7d" | "30d" | "month" | "90d" | "all";
+export type DatePreset = "7d" | "30d" | "month" | "90d" | "all";
+/** A preset range, or one specific day (e.g. a day picked on the dashboard). */
+export type DateFilter = DatePreset | { day: DateKey };
 export type StatusFilter = "all" | "review" | "reviewed" | "deleted";
 
 export type Filters = {

@@ -10,8 +10,10 @@ import {
   filterAmountToCents,
   parseFilterAmount,
 } from "@/lib/guava/money-input";
+import { formatDate } from "@/lib/guava/dates";
 import {
   DATE_FILTER_OPTIONS,
+  filterDay,
   STATUS_FILTER_OPTIONS,
 } from "@/lib/guava/selectors";
 import {
@@ -58,7 +60,8 @@ function OptionList<T extends string>({
   onChange,
 }: {
   options: [T, string][];
-  value: T;
+  /** null when none of the options is current. */
+  value: T | null;
   onChange: (v: T) => void;
 }) {
   return options.map(([v, label]) => (
@@ -113,12 +116,23 @@ export function DateFilter({
   value: Filters["date"];
   setFilters: SetFilters;
 }) {
+  // A single day (from a dashboard link) shows checked above the presets;
+  // picking a preset replaces it.
+  const day = filterDay(value);
   return (
     <>
       <FilterHeading>Date range</FilterHeading>
+      {day && (
+        <button type="button" aria-pressed className={ITEM}>
+          <span className="flex w-3.5">
+            <Check className="size-3.5" />
+          </span>
+          {formatDate(day)}
+        </button>
+      )}
       <OptionList
         options={DATE_FILTER_OPTIONS}
-        value={value}
+        value={typeof value === "string" ? value : null}
         onChange={(date) => setFilters({ date })}
       />
     </>

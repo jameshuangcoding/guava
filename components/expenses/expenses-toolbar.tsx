@@ -7,7 +7,7 @@ import { ConfirmDeleteDialog } from "@/components/guava/confirm-delete-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { plural } from "@/lib/guava/format";
-import { useAccountById, useCatById } from "@/lib/guava/store";
+import { useAccountById, useCatById, useToday } from "@/lib/guava/store";
 import { cn } from "@/lib/utils";
 
 import { CategorizeMenu } from "./categorize-menu";
@@ -19,7 +19,8 @@ import type { ExpensesView } from "./use-expenses-view";
 export function ExpensesToolbar({ view }: { view: ExpensesView }) {
   const catById = useCatById();
   const accountById = useAccountById();
-  const chips = activeFilters(view.filters, catById, accountById);
+  const today = useToday();
+  const chips = activeFilters(view.filters, catById, accountById, today);
   const ids = view.selected;
   const [confirmDelete, setConfirmDelete] = useState(false);
 

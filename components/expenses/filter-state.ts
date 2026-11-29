@@ -1,3 +1,4 @@
+import { formatDate, formatDayShort } from "@/lib/guava/dates";
 import { money0 } from "@/lib/guava/format";
 import { filterAmountToCents } from "@/lib/guava/money-input";
 import {
@@ -10,7 +11,7 @@ import {
   NO_ACCOUNT_KEY,
   NO_ACCOUNT_LABEL,
 } from "@/lib/guava/accounts";
-import type { Account, Cat, Filters } from "@/lib/guava/types";
+import type { Account, Cat, DateKey, Filters } from "@/lib/guava/types";
 import { UNCATEGORIZED, UNCATEGORIZED_KEY } from "@/lib/guava/uncategorized";
 
 /** The filterable columns, in header order. */
@@ -42,6 +43,14 @@ export function activeFilterKeys(f: Filters): Record<FilterKey, boolean> {
   };
 }
 
+/** The preset's name, or "Nov 3" for a day ("Nov 3, 2025" in another year). */
+function dateLabel(f: Filters["date"], today: DateKey): string {
+  if (typeof f === "string") return labelOf(DATE_FILTER_OPTIONS, f);
+  return f.day.slice(0, 4) === today.slice(0, 4)
+    ? formatDayShort(f.day)
+    : formatDate(f.day);
+}
+
 function amountLabel(min: string, max: string): string {
   const lo = filterAmountToCents(min);
   const hi = filterAmountToCents(max);
@@ -54,6 +63,7 @@ export function activeFilters(
   f: Filters,
   catById: Map<string, Cat>,
   accountById: Map<string, Account>,
+  today: DateKey,
 ): ActiveFilter[] {
   const on = activeFilterKeys(f);
   const subName = (key: string) => {
@@ -64,7 +74,7 @@ export function activeFilters(
   if (on.date)
     chips.push({
       key: "date",
-      label: `Date: ${labelOf(DATE_FILTER_OPTIONS, f.date)}`,
+      label: `Date: ${dateLabel(f.date, today)}`,
       clear: { date: CLEARED_FILTERS.date },
     });
   if (on.name)

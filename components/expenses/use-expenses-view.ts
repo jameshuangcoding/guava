@@ -1,12 +1,20 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 
+import {
+  DATE_PARAM,
+  parseDateParam,
+  sameDateFilter,
+  withDateParam,
+} from "@/lib/guava/filter-params";
 import {
   bankKey,
   CLEARED_FILTERS,
   DEFAULT_FILTERS,
   DEFAULT_SORT,
+  filterDay,
   filterTxns,
   matchesDate,
 } from "@/lib/guava/selectors";
@@ -19,7 +27,7 @@ import {
   useToday,
   useTxns,
 } from "@/lib/guava/store";
-import type { Filters, Sort, SortKey } from "@/lib/guava/types";
+import type { DateFilter, Filters, Sort, SortKey } from "@/lib/guava/types";
 import { UNCATEGORIZED_KEY } from "@/lib/guava/uncategorized";
 
 import { DEFAULT_SORT_DIR, REVIEWED_PAGE_SIZE } from "./layout";
@@ -41,7 +49,21 @@ export function useExpensesView() {
     return accounts.filter((a) => used.has(a.id));
   }, [txns, accounts]);
 
-  const [filters, setFiltersState] = useState<Filters>(DEFAULT_FILTERS);
+  // The date filter is also kept in the URL (`?date=…`, see filter-params.ts),
+  // so other pages can link into a filtered view and a reload keeps it.
+  const urlDate = useSearchParams().get(DATE_PARAM);
+  const [filters, setFiltersState] = useState<Filters>(() => ({
+    ...DEFAULT_FILTERS,
+    date: parseDateParam(urlDate),
+  }));
+  // Follow the URL when it changes from outside (a link to /expenses while
+  // already here, Back/Forward). Our own replaceState lands here too, as a
+  // no-op since the state already matches.
+  const [seenUrlDate, setSeenUrlDate] = useState(urlDate);
+  if (urlDate !== seenUrlDate) {
+    setSeenUrlDate(urlDate);
+    setFiltersState((f) => ({ ...f, date: parseDateParam(urlDate) }));
+  }
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
   const [selection, setSelection] = useState<string[]>([]);
   // The last checkbox clicked, where a shift-click range starts.
@@ -58,9 +80,10 @@ export function useExpensesView() {
       const list = filterTxns(txns, filters, sort, today, accountById);
       // Like an inbox, expenses that need review show whatever their date, so a
       // bank import of older transactions can't hide behind the date filter.
+      // A single day is the exception: it asks for exactly that day.
       const undated = filterTxns(
         txns,
-        { ...filters, date: "all" },
+        filterDay(filters.date) ? filters : { ...filters, date: "all" },
         sort,
         today,
         accountById,
@@ -157,10 +180,13 @@ export function useExpensesView() {
     setFilters(patch: Partial<Filters>) {
       // A selection doesn't carry between Recently deleted and the rest.
       if (patch.status && patch.status !== filters.status) setSelection([]);
+      if (patch.date && !sameDateFilter(patch.date, filters.date))
+        replaceDateParam(patch.date);
       setFiltersState((f) => ({ ...f, ...patch }));
       setReviewedLimit(REVIEWED_PAGE_SIZE);
     },
     resetFilters() {
+      replaceDateParam(CLEARED_FILTERS.date);
       setFiltersState(CLEARED_FILTERS);
       setReviewedLimit(REVIEWED_PAGE_SIZE);
     },
@@ -238,5 +264,15 @@ export function useExpensesView() {
 }
 
 type CollapsibleSection = "review" | "reviewed";
+
+/**
+ * Writes the date filter to the URL without a navigation. Replace, not push:
+ * trying a few filters shouldn't fill up Back.
+ */
+function replaceDateParam(date: DateFilter) {
+  const { pathname, search } = window.location;
+  const qs = withDateParam(new URLSearchParams(search), date).toString();
+  window.history.replaceState(null, "", qs ? `${pathname}?${qs}` : pathname);
+}
 
 export type ExpensesView = ReturnType<typeof useExpensesView>;
