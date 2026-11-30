@@ -71,6 +71,7 @@ type Action =
       subId: string | null;
     }
   | { type: "upsertCat"; cat: Omit<Cat, "subs">; isNew: boolean }
+  | { type: "addCats"; cats: Omit<Cat, "subs">[] }
   | { type: "deleteCat"; id: string; moveTo: string | null }
   | { type: "upsertSub"; catId: string; sub: Sub; isNew: boolean }
   | { type: "deleteSub"; catId: string; subId: string }
@@ -158,6 +159,11 @@ function reducer(s: State, a: Action): State {
               c.id === a.cat.id ? { ...c, ...a.cat } : c,
             ),
           };
+    case "addCats":
+      return {
+        ...s,
+        cats: [...s.cats, ...a.cats.map((c) => ({ ...c, subs: [] }))],
+      };
     case "deleteCat": {
       // Recently deleted expenses move too, as they do in the database.
       const move = <T extends Txn>(t: T): T =>
@@ -300,6 +306,22 @@ function makeActions(dispatch: React.Dispatch<Action>) {
           : server.updateCategory(cat.id, input),
       );
       return cat.id;
+    },
+    /** Adds several new unlocked categories at once (the starter set). */
+    addCats: (drafts: { name: string; color: string }[]) => {
+      if (!drafts.length) return;
+      const cats = drafts.map((d) => ({
+        id: crypto.randomUUID(),
+        name: d.name,
+        color: d.color,
+        locked: false,
+      }));
+      dispatch({ type: "addCats", cats });
+      persist(() =>
+        server.createCategories(
+          cats.map(({ id, name, color }) => ({ id, name, color })),
+        ),
+      );
     },
     /**
      * Deletes a category. Its transactions move to `moveTo` and lose their

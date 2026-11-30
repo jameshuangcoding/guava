@@ -1,12 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, Plus, Tag } from "lucide-react";
+import { ChevronRight, Plus, Sparkles } from "lucide-react";
 import Link from "next/link";
 
 import { MonthControl } from "@/components/dashboard/month-control";
 import { CategorySwatch } from "@/components/guava/category-swatch";
-import { EmptyState } from "@/components/guava/empty-state";
 import { Page, PageHeader } from "@/components/shell/page";
 import { Button } from "@/components/ui/button";
 import { monthLabel } from "@/lib/guava/dates";
@@ -22,6 +21,11 @@ import { CategoryCard } from "./category-card";
 import { CategoryDialog } from "./category-dialog";
 import { DeleteCategoryDialog } from "./delete-category-dialog";
 import { DeleteSubcategoryDialog } from "./delete-subcategory-dialog";
+import {
+  StarterCategoriesDialog,
+  StarterCategoriesPanel,
+  useStarterSuggestions,
+} from "./starter-categories";
 import { SubcategoryDialog } from "./subcategory-dialog";
 import { useDialogTarget } from "./use-dialog-target";
 
@@ -34,6 +38,8 @@ export function CategoriesView() {
   const none = useUncategorizedStat();
   const [month] = useSelectedMonth();
   const [expanded, setExpanded] = useState<string[]>([]);
+  const [startersOpen, setStartersOpen] = useState(false);
+  const hasStarters = useStarterSuggestions().length > 0;
 
   const catDialog = useDialogTarget<string | null>(null);
   const catDelete = useDialogTarget<string | null>(null);
@@ -54,6 +60,12 @@ export function CategoriesView() {
           stats.length > 0 && (
             <>
               <MonthControl />
+              {hasStarters && (
+                <Button variant="outline" onClick={() => setStartersOpen(true)}>
+                  <Sparkles />
+                  Suggested
+                </Button>
+              )}
               <Button onClick={() => catDialog.show(null)}>
                 <Plus />
                 Add category
@@ -101,19 +113,13 @@ export function CategoriesView() {
           })}
         </div>
       ) : (
-        <EmptyState
-          icon={<Tag />}
-          title="No categories yet"
-          description="Create categories like Food or Transport to see where your money goes."
-          action={
-            <Button className="mt-1.5" onClick={() => catDialog.show(null)}>
-              Insert a category
-            </Button>
-          }
-          className="bg-surface py-[72px]"
-        />
+        <StarterCategoriesPanel onCreateOwn={() => catDialog.show(null)} />
       )}
 
+      <StarterCategoriesDialog
+        open={startersOpen}
+        onOpenChange={setStartersOpen}
+      />
       <CategoryDialog
         open={catDialog.open}
         onOpenChange={catDialog.onOpenChange}
