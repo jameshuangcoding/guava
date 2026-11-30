@@ -1,4 +1,4 @@
-import { Star } from "lucide-react";
+import { GuavaLogo } from "@/components/guava/guava-logo";
 
 import { cn } from "@/lib/utils";
 
@@ -40,9 +40,7 @@ function BrandPanel() {
   return (
     <section className="flex min-h-[280px] flex-[1_1_420px] flex-col gap-8 bg-auth-panel px-6 py-10 text-auth-panel-fg sm:px-12">
       <div className="flex items-center gap-2.5">
-        <span className="flex size-8 items-center justify-center rounded-lg bg-primary [&_svg]:size-4">
-          <Star className="fill-current" strokeWidth={1.5} />
-        </span>
+        <GuavaLogo className="size-8" />
         <span className="text-base font-semibold">guava</span>
       </div>
       <div className="flex max-w-[520px] flex-1 flex-col justify-center gap-7">

@@ -9,10 +9,10 @@ import {
   Plug,
   Receipt,
   Settings,
-  Star,
   Tag,
 } from "lucide-react";
 
+import { GuavaLogo } from "@/components/guava/guava-logo";
 import { InitialAvatar } from "@/components/guava/initial-avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -162,7 +162,7 @@ export function Sidebar({ user }: { user: SidebarUser }) {
   );
 }
 
-/** The logo tile. When collapsed, hovering swaps the star for an expand control. */
+/** The logo. When collapsed, hovering swaps it for an expand control. */
 function SidebarLogo({
   collapsed,
   onExpand,
@@ -171,11 +171,11 @@ function SidebarLogo({
   onExpand: () => void;
 }) {
   const tile =
-    "group/logo flex size-8 flex-none items-center justify-center rounded-lg bg-primary text-primary-foreground [&_svg]:size-4";
+    "group/logo flex size-8 flex-none items-center justify-center rounded-lg [&_svg]:size-4";
   if (!collapsed) {
     return (
       <span className={tile}>
-        <Star className="fill-current" strokeWidth={1.5} />
+        <GuavaLogo />
       </span>
     );
   }
@@ -188,13 +188,10 @@ function SidebarLogo({
           onClick={onExpand}
           className={cn(
             tile,
-            "cursor-pointer transition-colors hover:bg-border hover:text-primary",
+            "cursor-pointer transition-colors hover:bg-border hover:text-primary-text",
           )}
         >
-          <Star
-            className="fill-current group-hover/logo:hidden"
-            strokeWidth={1.5}
-          />
+          <GuavaLogo className="group-hover/logo:hidden" />
           <PanelLeft className="hidden group-hover/logo:block" />
         </button>
       </TooltipTrigger>
