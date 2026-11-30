@@ -232,6 +232,43 @@ export async function createCategory(categoryId: string, input: CategoryInput) {
   });
 }
 
+/** At most this many categories per `createCategories` call. */
+const CATEGORY_BATCH_MAX = 20;
+
+/**
+ * Creates several unlocked categories at once (the starter set), after the
+ * existing ones. Fails without creating any if a name is already taken
+ * (ignoring case), so the client reloads and shows what's really there.
+ */
+export async function createCategories(
+  input: { id: string; name: string; color: string }[],
+) {
+  if (
+    !Array.isArray(input) ||
+    !input.length ||
+    input.length > CATEGORY_BATCH_MAX
+  )
+    fail("Invalid categories.");
+  const rows = input.map((c) => ({
+    id: id(c?.id),
+    ...categoryData({ name: c?.name, color: c?.color, locked: false }),
+  }));
+  const keys = rows.map((r) => r.name.toLowerCase());
+  if (new Set(keys).size !== keys.length) fail("Duplicate category names.");
+
+  const db = await getUserDb();
+  await db.$transaction(async (tx) => {
+    const existing = await tx.category.findMany({ select: { name: true } });
+    if (existing.some((c) => keys.includes(c.name.toLowerCase())))
+      fail("A category with that name already exists.");
+    const last = await tx.category.aggregate({ _max: { sortOrder: true } });
+    const start = (last._max.sortOrder ?? -1) + 1;
+    await tx.category.createMany({
+      data: rows.map((r, i) => ({ ...r, sortOrder: start + i })),
+    });
+  });
+}
+
 export async function updateCategory(categoryId: string, input: CategoryInput) {
   const db = await getUserDb();
   const data = categoryData(input);

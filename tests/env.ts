@@ -39,6 +39,7 @@ export function readTestEnv(): Record<string, string> {
     // Specs that add expenses use their own, so the tests that expect a
     // brand-new (empty) workspace still get one.
     WORKSPACE_URL_E2E_EXPENSES: `${url(FAKE_NEON_HOST, "workspace_e2e_expenses")}?sslmode=require`,
+    WORKSPACE_URL_E2E_CATEGORIES: `${url(FAKE_NEON_HOST, "workspace_e2e_categories")}?sslmode=require`,
     BETTER_AUTH_URL: `http://localhost:${APP_PORT}`,
     // Fresh each run: nothing outlives the test databases.
     BETTER_AUTH_SECRET: key("AUTH_SECRET"),
