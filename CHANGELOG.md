@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/jameshuangcoding/guava/compare/v0.2.0...v0.3.0) (2026-11-30)
+
+
+### Features
+
+* **categories:** suggest starter categories ([#141](https://github.com/jameshuangcoding/guava/issues/141)) ([7a0d00e](https://github.com/jameshuangcoding/guava/commit/7a0d00e847d06188e43137595b05b17e9012fe18))
+
 ## [0.2.0](https://github.com/jameshuangcoding/guava/compare/v0.1.0...v0.2.0) (2026-11-30)
 
 
