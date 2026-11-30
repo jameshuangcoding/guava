@@ -12,19 +12,23 @@ datasource db {
 
 // --- Auth (Better Auth, see lib/auth.ts) ---
 // User, Session, AuthAccount and Verification follow Better Auth's core
-// schema. Field names must match it; add app-specific fields freely.
+// schema, and TwoFactor (plus User.twoFactorEnabled) its twoFactor plugin.
+// Field names must match it; add app-specific fields freely.
 
 model User {
-  id            String        @id @default(cuid())
-  name          String
-  email         String        @unique
-  emailVerified Boolean       @default(false)
-  image         String?
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
-  sessions      Session[]
-  authAccounts  AuthAccount[]
-  workspace     Workspace?
+  id               String        @id @default(cuid())
+  name             String
+  email            String        @unique
+  emailVerified    Boolean       @default(false)
+  image            String?
+  // Set once an authenticator app is confirmed (see TwoFactor).
+  twoFactorEnabled Boolean       @default(false)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  sessions         Session[]
+  authAccounts     AuthAccount[]
+  twoFactors       TwoFactor[]
+  workspace        Workspace?
 }
 
 // One signed-in browser. The session cookie holds `token`.
@@ -64,7 +68,8 @@ model AuthAccount {
   @@index([userId])
 }
 
-// Short-lived tokens (email verification, password reset).
+// Short-lived tokens (email verification, password reset, two-factor sign-in
+// challenges and trusted devices).
 model Verification {
   id         String   @id
   identifier String
@@ -74,6 +79,24 @@ model Verification {
   updatedAt  DateTime @updatedAt
 
   @@index([identifier])
+}
+
+// A user's authenticator app: the TOTP secret and the unused backup codes,
+// both encrypted with BETTER_AUTH_SECRET. `verified` stays false until the
+// first code is entered during setup.
+model TwoFactor {
+  id                      String    @id
+  userId                  String
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  secret                  String
+  backupCodes             String
+  verified                Boolean   @default(true)
+  // Failed sign-in codes in a row; the account is locked until lockedUntil
+  // after too many.
+  failedVerificationCount Int       @default(0)
+  lockedUntil             DateTime?
+
+  @@index([userId])
 }
 
 // --- Workspace ---
