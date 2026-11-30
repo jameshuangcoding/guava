@@ -5,7 +5,7 @@
   "license": "MIT",
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && prisma generate --schema prisma/user/schema.prisma && next build",
+    "build": "prisma generate && prisma generate --schema prisma/user/schema.prisma && next build && node scripts/migrate-on-deploy.mjs",
     "start": "next start",
     "lint": "eslint",
     "postinstall": "prisma generate && prisma generate --schema prisma/user/schema.prisma",
