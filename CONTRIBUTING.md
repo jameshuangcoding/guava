@@ -40,6 +40,19 @@ Then:
 
 To merge, `lint`, `pr-title`, `unit`, `integration` and `e2e` must pass, every review conversation must be resolved, and the branch must be up to date with `main`.
 
+## Schema changes
+
+App database migrations (`prisma/migrations`) reach production on their own: a production deploy runs `prisma migrate deploy` after `next build` succeeds. If a migration fails, the deploy fails and the current version stays live. Preview deploys skip migrations, so they never change the production database.
+
+The current version keeps serving traffic on the migrated schema until the new one is live, so keep each migration **additive**:
+
+- Add columns as nullable or with a default; add new tables freely.
+- To rename or drop something, first ship code that no longer uses it, then remove it in a later PR.
+
+To skip migrations on a deploy in an emergency, set `SKIP_DEPLOY_MIGRATIONS=1` in Vercel's production environment and redeploy.
+
+Workspace database migrations (`lib/user-db/migrations`) are separate: the app applies them to each user's database on their next visit.
+
 ## License
 
 Contributions are licensed under the [MIT License](LICENSE).

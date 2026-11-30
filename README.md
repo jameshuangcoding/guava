@@ -56,6 +56,8 @@ To import bank transactions, open **Integrations**, save your own Plaid client I
 | App                  | `prisma/schema.prisma`      | Users, sessions, and each user's encrypted workspace link | `pnpm db:migrate` to create, `pnpm db:deploy` to apply       |
 | Workspace (a user's) | `prisma/user/schema.prisma` | Expenses, categories, settings, Plaid keys and banks      | `pnpm user-db:migration <name>`, applied by the app on visit |
 
+Production deploys apply pending app database migrations automatically, after `next build` succeeds (`scripts/migrate-on-deploy.mjs`). Preview deploys never run them. See [Schema changes](CONTRIBUTING.md#schema-changes).
+
 Workspace databases aren't managed by `prisma migrate`. After editing `prisma/user/schema.prisma`, `pnpm user-db:migration <name>` writes `lib/user-db/migrations/NNNN_<name>.ts`. Guava applies pending migrations when a user connects a database and on their first visit after a deploy. For steps SQL can't express, write a code migration (`{ up(client) }`) in the same folder and add it to `index.ts`.
 
 ## Testing
